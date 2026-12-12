@@ -1,0 +1,36 @@
+# Tham số mặc định theo paper CIRAG (mục 4.3, Appendix B.4). Mọi script đọc file này.
+seed: 42
+llm:
+  backbone: Qwen/Qwen2.5-7B-Instruct
+  teacher: Qwen/Qwen2.5-14B-Instruct
+  load_in_4bit: true
+  compute_dtype: float16        # T4 không hỗ trợ bf16
+  attn_implementation: sdpa     # T4 không hỗ trợ FlashAttention-2
+  temperature: 0.0              # greedy như paper
+  max_new_tokens: 512
+retrieval:
+  retriever_en: BAAI/bge-small-en-v1.5
+  retriever_vi: BAAI/bge-m3
+  K: 10                         # số doc mỗi vòng
+ici:
+  N: 30                         # số triple ứng viên mỗi vòng
+  L: 4                          # số vòng tối đa
+acmg:
+  levels: [triple, sentence, document]
+  refusal_token: Unanswerable
+data:
+  eval_size_en: 300             # 300-500 câu mỗi tập
+  eval_size_vi: 200
+distill:
+  n_trajectories: 500
+  lora_r: 16                    # 16-32
+  lora_alpha: 32
+  lora_dropout: 0.05
+  epochs: 2
+  lr: 2.0e-4
+  max_seq_len: 4096
+  per_device_batch: 1
+  grad_accum: 8
+paths:
+  data: data/processed
+  outputs: outputs

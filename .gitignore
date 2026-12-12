@@ -1,0 +1,13 @@
+# dữ liệu và kết quả lớn: KHÔNG commit, chia sẻ qua Drive
+data/raw/
+data/processed/
+outputs/
+*.safetensors
+*.bin
+*.gguf
+__pycache__/
+.ipynb_checkpoints/
+.env
+*.pyc
+!data/**/.gitkeep
+!outputs/**/.gitkeep

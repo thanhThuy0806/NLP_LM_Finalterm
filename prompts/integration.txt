@@ -1,0 +1,1 @@
+# TODO: chép prompt từ Appendix A của paper (hình 9–12) và dịch thêm bản tiếng Việt nếu cần.

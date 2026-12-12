@@ -1,0 +1,14 @@
+# Cài trên Kaggle/Colab (torch có sẵn, không cài lại)
+transformers>=4.46
+accelerate>=1.0
+bitsandbytes>=0.44
+peft>=0.13
+trl>=0.12
+datasets
+sentence-transformers
+faiss-cpu
+pyyaml
+tqdm
+pandas
+# tùy chọn, chỉ dùng nếu benchmark cho thấy cần tăng tốc trích triple:
+# vllm
