@@ -1,8 +1,11 @@
 """Construction phase (C): top-K doc, trích/lấy triple từ cache, rerank top-N, ghi provenance."""
 
-def construct(query, retriever, triple_cache, K=10, N=30):
+from cirag.triples.cache import get_or_extract
+
+
+def construct(query, retriever, triple_cache, K=10, N=30, backend=None):
     """Trả về (docs, sentences, candidate_triples, M_D, M_S)."""
-    top_docs = retriever.topk(query, K)
+    top_docs = retriever.topk(query, k=K)
 
     docs_by_id = {}
     sentences_by_key = {}
@@ -18,8 +21,11 @@ def construct(query, retriever, triple_cache, K=10, N=30):
 
         if doc_id in triple_cache:
             doc_triples = triple_cache[doc_id]
-        # elif backend is not None:
-        #     doc_triples = get_or_extract(triple_cache, backend, doc)
+        elif backend is not None:
+            try:
+                doc_triples = get_or_extract(triple_cache, backend, doc)
+            except NotImplementedError:
+                doc_triples = []
         else:
             doc_triples = []
 
@@ -34,20 +40,22 @@ def construct(query, retriever, triple_cache, K=10, N=30):
                 }
             )
 
-        ranked = retriever.rerank(query, raw_candidates, n=N)
+    ranked = retriever.rank_triples(query, raw_candidates, n=N) if raw_candidates else []
 
-        candidate_triples = []
-        M_D = {}
-        M_S = {}
-        for idx, item in enumerate(ranked):
-            doc_id = item["doc_id"]
-            sent_id = item.get("sent_id", -1)
-            candidate_triples.append(item["triple"])
-            M_D[idx] = doc_id
-            if sent_id is not None and sent_id >= 0 and (doc_id, sent_id) in sentences_by_key:
-                M_S[idx] = (doc_id, sent_id)
-            else:
-                M_S[idx] = None
+    candidate_triples = []
+    M_D = {}
+    M_S = {}
+    for idx, item in enumerate(ranked):
+        doc_id = item["doc_id"]
+        sent_id = item.get("sent_id", -1)
+        candidate_triples.append(item["triple"])
+        M_D[idx] = doc_id
+        if sent_id is not None and sent_id >= 0 and (doc_id, sent_id) in sentences_by_key:
+            M_S[idx] = (doc_id, sent_id)
+        else:
+            M_S[idx] = None
+
     return docs_by_id, sentences_by_key, candidate_triples, M_D, M_S
+
     
 
