@@ -3,7 +3,7 @@
 from cirag.triples.cache import get_or_extract
 
 
-def construct(query, retriever, triple_cache, K=10, N=30, backend=None):
+def construct(query, retriever, triple_cache, K=10, N=30, backend=None, lang="en"):
     """Trả về (docs, sentences, candidate_triples, M_D, M_S)."""
     top_docs = retriever.topk(query, k=K)
 
@@ -23,7 +23,10 @@ def construct(query, retriever, triple_cache, K=10, N=30, backend=None):
             doc_triples = triple_cache[doc_id]
         elif backend is not None:
             try:
-                doc_triples = get_or_extract(triple_cache, backend, doc)
+                try:
+                    doc_triples = get_or_extract(triple_cache, backend, doc, lang=lang)
+                except TypeError:
+                    doc_triples = get_or_extract(triple_cache, backend, doc)
             except NotImplementedError:
                 doc_triples = []
         else:

@@ -24,7 +24,7 @@ def _find_core_indices(candidate_triples, core_triples):
     return core_items
 
 
-def run_ici(question, retriever, backend, triple_cache, cfg):
+def run_ici(question, retriever, backend, triple_cache, cfg, lang=None):
     """
     Thực hiện vòng lặp Iterative Construction-Integration (tối đa L bước).
     Đầu vào:
@@ -33,6 +33,7 @@ def run_ici(question, retriever, backend, triple_cache, cfg):
         backend (HFBackend): Mô hình K_D (Qwen2.5-7B / Student / Teacher).
         triple_cache (dict): Cache triple theo doc_id (B5/B6).
         cfg (dict): Cấu hình đọc từ configs/default.yaml.
+        lang (str | None): "en" hoặc "vi" (nếu None sẽ đọc từ cfg.get("lang", "en")).
     Đầu ra:
         tuple: (C, S, D, history)
             - C (list[list[str]]): Tập triple cốt lõi tích lũy.
@@ -43,6 +44,7 @@ def run_ici(question, retriever, backend, triple_cache, cfg):
     K = cfg["retrieval"]["K"]   # mặc định 10
     N = cfg["ici"]["N"]         # mặc định 30
     L = cfg["ici"]["L"]         # mặc định 4
+    lang = lang or cfg.get("lang", "en")
 
     # Dùng dict để vừa chống trùng lặp theo key vừa giữ nguyên thứ tự từng vòng
     C = {}  # key: tuple(triple)     -> value: list(triple)
@@ -55,13 +57,13 @@ def run_ici(question, retriever, backend, triple_cache, cfg):
     for t in range(1, L + 1):
         # 1. Construction Phase (C2)
         docs, sentences, cand_triples, M_D, M_S = construct(
-            query, retriever, triple_cache, K=K, N=N, backend=backend
+            query, retriever, triple_cache, K=K, N=N, backend=backend, lang=lang
         )
 
         # 2. Integration Phase (C3)
         prompt_path = (cfg.get("prompts") or {}).get("integration")
         thought, core_triples, next_query = integrate(
-            backend, question, cand_triples, history, prompt_path=prompt_path
+            backend, question, cand_triples, history, prompt_path=prompt_path, lang=lang
         )
 
         # 3. Chiếu ngược core_triples về Sentence (S) và Document (D) qua M_S, M_D (Công thức 3-4)
