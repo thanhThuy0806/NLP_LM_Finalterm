@@ -1,0 +1,4 @@
+sample_idx,dataset,question_id,question,gold_answer,pred_answer,system,granularity_used,num_steps,em_or_f1,judge_score,primary_error_code,secondary_error_code,root_cause_note,good_for_case_study
+EX_01,2wikimqa,2wiki_eval_0012,"Which film has the director who is older, Film A or Film B?","Film A","Film B",cirag_student,triple,2,0.00,,E4,E7,"Ví dụ: Bước 1 lọc bỏ triple bắc cầu (fact_after_filter rỗng) nên thiếu thông tin đạo diễn",no
+EX_02,vihermes,vihermes_eval_0045,"Cơ quan nào chịu trách nhiệm triển khai tiêu chuẩn HL7 FHIR theo chương trình X?","Bộ Y tế","Sở Y tế địa phương",cirag_student,sentence,2,0.22,0,E5,,"Ví dụ: Câu hỏi 3-hop nhưng K_D xuất <no question> sớm ở bước 2",no
+EX_03,vidar,vidar_eval_0108,"Chuẩn đầu ra tiếng Anh đối với sinh viên khóa 2023 ngành Luật kinh tế là bao nhiêu?","TOEIC 520","TOEIC 500",cirag_student,triple,1,0.50,0,E3,,"Ví dụ: Triple làm rơi điều kiện áp dụng từ khóa 2021 trở đi (520 thay vì 500)",yes
