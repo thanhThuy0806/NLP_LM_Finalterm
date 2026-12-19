@@ -49,14 +49,17 @@ Chạy `notebooks/00_env_benchmark.ipynb` trên **cả Kaggle và Colab**. Noteb
 
 | Nền tảng | Model | GPU | Batch | Prefill (s) | Token/giây | VRAM đỉnh (GB) |
 |---|---|---|---|---|---|---|
-| Kaggle | Qwen2.5-7B-Instruct 4bit | 1 | 1 | | | |
-| Kaggle | Qwen2.5-7B-Instruct 4bit | 1 | 4 | | | |
-| Kaggle | Qwen2.5-14B-Instruct 4bit | 1 | 1 | | | |
-| Kaggle | Qwen2.5-14B-Instruct 4bit | 1 | 4 | | | |
-| Kaggle | Qwen2.5-14B-Instruct 4bit | 2 (auto) | 1 | | | |
-| Colab | Qwen2.5-7B-Instruct 4bit | 1 | 1 | | | |
-| Colab | Qwen2.5-7B-Instruct 4bit | 1 | 4 | | | |
-| Colab | Qwen2.5-14B-Instruct 4bit | 1 | 1 | | | |
+| Kaggle | Qwen2.5-7B-Instruct 4bit | 1 | 1 | 1.71 | 16.0 | gpu0=6.01 |
+| Kaggle | Qwen2.5-7B-Instruct 4bit | 1 | 4 | 6.89 | 23.7 | gpu0=8.42 |
+| Kaggle | Qwen2.5-14B-Instruct 4bit | 1 | 1 | 4.34 | 7.1 | gpu0=10.62 |
+| Kaggle | Qwen2.5-14B-Instruct 4bit | 1 | 4 | OOM | - | - |
+| Kaggle | Qwen2.5-14B-Instruct 4bit | 2 (auto) | 1 | 3.92 | 7.7 | gpu0=5.42, gpu1=6.24 |
+| Kaggle | Qwen2.5-14B-Instruct 4bit | 2 (auto) | 4 | 15.58 | 11.8 | gpu0=8.91, gpu1=9.79 |
+| Colab | Qwen2.5-7B-Instruct 4bit | 1 | 1 | 1.14 | 16.5 | gpu0=5.57 |
+| Colab | Qwen2.5-7B-Instruct 4bit | 1 | 4 | 4.23 | 43.0 | gpu0=6.37 |
+| Colab | Qwen2.5-14B-Instruct 4bit | 1 | 1 | 2.37 | 9.4 | gpu0=9.86 |
+| Colab | Qwen2.5-14B-Instruct 4bit | 1 | 4 | 8.09 | 20.7 | gpu0=11.18 |
+
 
 ### Dùng số đo để ước lượng thời gian
 
@@ -77,5 +80,6 @@ Chạy `notebooks/00_env_benchmark.ipynb` trên **cả Kaggle và Colab**. Noteb
 ## 6. Checklist hoàn thành
 
 - [ ] Cả 4 người chạy được notebook benchmark ở ít nhất một nền tảng
-- [ ] Bảng mục 4 đã điền cho Kaggle và Colab
-- [ ] Ghi vào `docs/decisions.md` cấu hình chạy được chọn (batch, GPU nào làm gì)
+- [x] Bảng mục 4 đã điền cho Kaggle và Colab
+- [x] Ghi vào `docs/decisions.md` cấu hình chạy được chọn (batch, GPU nào làm gì)
+
