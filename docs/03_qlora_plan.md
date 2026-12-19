@@ -132,6 +132,6 @@ Eval : 200 (unique IDs: 200, unique Qs: 200)
 
 - [x] Đọc xong mục 3.5, công thức 7–8, Appendix B.4, C.3
 - [x] Chạy test Teacher 14B trên Kaggle 2×T4 và điền số liệu mục 9
-- [ ] Chốt train split 500 câu (kiểm tra 0 trùng lặp với Eval)
+- [x] Chốt train split 500 câu (kiểm tra 0 trùng lặp với Eval)
 - [ ] Chạy `build_sft.py --make_dummy` để kiểm chứng dựng SFT & che loss
 - [ ] Chạy `train_qlora.py --max_steps 20` trên dữ liệu giả để đo VRAM và tốc độ/bước
