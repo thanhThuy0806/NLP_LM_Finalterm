@@ -53,12 +53,17 @@ def run_ici(question, retriever, backend, triple_cache, cfg, lang=None):
     history = []
 
     query = question  # a_1 = x
+    seen_queries = set()
+    first_round_docs = []
 
     for t in range(1, L + 1):
         # 1. Construction Phase (C2)
+        seen_queries.add(query.strip().lower())
         docs, sentences, cand_triples, M_D, M_S = construct(
             query, retriever, triple_cache, K=K, N=N, backend=backend, lang=lang
         )
+        if t == 1:
+            first_round_docs = list(docs.values())[:5]
 
         # 2. Integration Phase (C3)
         prompt_path = (cfg.get("prompts") or {}).get("integration")
@@ -89,8 +94,12 @@ def run_ici(question, retriever, backend, triple_cache, cfg, lang=None):
         })
 
         # 5. Điều kiện dừng: model xuất <no question> (next_query=None) hoặc hết L vòng
-        if not next_query:
+        if not next_query or next_query.strip().lower() in seen_queries:
             break
         query = next_query
-
+    if len(D) < 3:
+        for doc in first_round_docs:
+            D.setdefault(doc["doc_id"], doc)
+            if len(D) >= 5:
+                break
     return list(C.values()), list(S.values()), list(D.values()), history

@@ -100,7 +100,18 @@ def build(system_prompt, question, candidates_t, history=None):
             .replace("[[ ## fact_before_filter ## ]]: {fact_before_filter}", f"[[ ## fact_before_filter ## ]]: {facts_str}")
             .replace("[[ ## historical_context ## ]]: {historical_context}", f"[[ ## historical_context ## ]]: {hist_str}")
         )
-        return [{"role": "user", "content": filled}]
+        return [
+            {
+                "role": "system",
+                "content": (
+                    "Bạn là trợ lý phân tích văn bản pháp lý Việt Nam. "
+                    "LUÔN trả lời 100% bằng tiếng Việt, tuyệt đối KHÔNG dùng tiếng Trung hay bất kỳ ngôn ngữ khác. "
+                    "Phần [[ ## thought ## ]] viết thật ngắn gọn (tối đa 3 câu), KHÔNG liệt kê lại từng dữ kiện. "
+                    "Luôn xuất đủ cả 3 mục: [[ ## thought ## ]], [[ ## fact_after_filter ## ]], [[ ## question ## ]]."
+                ),
+            },
+            {"role": "user", "content": filled},
+        ]
 
     messages = [{"role": "system", "content": system_prompt}]
 
@@ -277,7 +288,7 @@ def parse_response(response, candidates=None):
             core_triples = _parse_fact_list(value)
         elif key == "question":
             q = value.splitlines()[0].strip() if value else ""
-            if q and q.lower() != "<no question>":
+            if q and "no question" not in q.lower():
                 next_query = q
             else:
                 next_query = None
@@ -290,7 +301,7 @@ def integrate(backend, question, candidates_t1, history=None, prompt_path=None, 
     """Trả về (thought, core_triples, next_query). next_query=None khi model xuất <no question>."""
     instructions = load_prompt(path=prompt_path, lang=lang)
     prompt = build(instructions, question, candidates_t1, history)
-    response = backend.chat(prompt)
+    response = backend.chat(prompt, max_new_tokens=512)
     return parse_response(response, candidates=candidates_t1)
 
 
