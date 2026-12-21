@@ -79,7 +79,17 @@ def _build_acmg_messages(g, ctx, question, cfg=None, lang="en"):
     # Nếu là template kiểu prompts_vn.py (có sẵn placeholder {triples}/{sentence}/{passage} và {query})
     if placeholder in template and "{query}" in template:
         filled = template.replace(placeholder, ctx).replace("{query}", question)
-        return [{"role": "user", "content": filled}]
+        return [
+            {
+                "role": "system",
+                "content": (
+                    "Bạn là trợ lý trả lời câu hỏi quy chế Việt Nam. "
+                    "LUÔN trả lời 100% bằng tiếng Việt, không dùng tiếng Trung. "
+                    "Viết phần Thought ngắn gọn (tối đa 3 câu) rồi kết thúc bằng 'Answer: '."
+                ),
+            },
+            {"role": "user", "content": filled},
+        ]
 
     # Mặc định bản EN (system prompt + user message)
     return [
@@ -107,6 +117,8 @@ def acmg(backend, question, C, S, D, cfg, lang=None):
 
     for g in levels:
         ctx = _format_context(g, C, S, D)
+        if not ctx.strip():
+            continue
         messages = _build_acmg_messages(g, ctx, question, cfg=cfg, lang=lang)
         raw_response = backend.chat(messages)
         n_calls += 1
