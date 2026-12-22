@@ -128,10 +128,37 @@ Eval : 200 (unique IDs: 200, unique Qs: 200)
 [2] Trùng Question : 0
 [3] Trùng doc_id ngữ cảnh: 153 / 309 eval docs
 
+=== AUDIT TASK D4: teacher_trajectories.jsonl ===
+Tổng số quỹ đạo : 500 / 500
+Phân bố ngôn ngữ: {'en': 250, 'vi': 250}
+Số câu bị thiếu : 0
+Đúng format 3 thẻ ở mọi bước : 500/500
+Kết thúc bằng <no question> : 266/500
+Dự kiến qua lọc sơ bộ D5 : EN=207/250 | VI=111/250 | Tổng=318
+
+=== TRAINING SUMMARY (D6) ===
+{
+"base_model": "Qwen/Qwen2.5-7B-Instruct",
+"train_file": "/content/drive/MyDrive/CIRAG/sft_d5/sft_train.jsonl",
+"num_train_samples": 324,
+"lora_r": 16,
+"lora_alpha": 32,
+"lora_dropout": 0.05,
+"learning_rate": 0.0002,
+"epochs": 2.0,
+"effective_batch_size": 8,
+"max_seq_len": 2560,
+"global_steps": 82,
+"train_loss": 0.1836,
+"peak_vram_gb": 13.9,
+"runtime_seconds": 4967.63,
+"final_adapter_dir": "/content/drive/MyDrive/CIRAG/student_qwen7b_qlora/final_adapter"
+}
+
 ## 10. Checklist
 
 - [x] Đọc xong mục 3.5, công thức 7–8, Appendix B.4, C.3
 - [x] Chạy test Teacher 14B trên Kaggle 2×T4 và điền số liệu mục 9
 - [x] Chốt train split 500 câu (kiểm tra 0 trùng lặp với Eval)
-- [ ] Chạy `build_sft.py --make_dummy` để kiểm chứng dựng SFT & che loss
+- [x] Chạy `build_sft.py --make_dummy` để kiểm chứng dựng SFT & che loss
 - [ ] Chạy `train_qlora.py --max_steps 20` trên dữ liệu giả để đo VRAM và tốc độ/bước
