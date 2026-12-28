@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -8,6 +9,20 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+GOLD_PATHS = {
+    "2wikimqa": Path("data/processed/en/2wikimqa_eval.jsonl"),
+    "vihermes": Path("data/processed/vi/vihermes_eval.jsonl"),
+    "vidar": Path("data/processed/vi/vidar_eval.jsonl"),
+}
+
+SYSTEM_ORDER = {
+    "no_retrieval": 0,
+    "native_rag": 1,
+    "irag_greedy": 2,
+    "cirag_lite": 3,
+    "cirag_student": 4,
+}
 
 
 def _nfc(text: Any) -> str:
@@ -67,7 +82,11 @@ def _recall_at_k(
     if not gold_docs:
         return None
     ret_list = retrieved_doc_ids if isinstance(retrieved_doc_ids, list) else []
-    ret_docs = {_nfc(d) for d in ret_list[:k] if _nfc(d)}
+    ret_docs: set[str] = set()
+    for d in ret_list[:k]:
+        doc_id = _nfc(d.get("doc_id", "")) if isinstance(d, dict) else _nfc(d)
+        if doc_id:
+            ret_docs.add(doc_id)
     return len(gold_docs & ret_docs) / len(gold_docs)
 
 
@@ -114,7 +133,7 @@ def evaluate(
     *,
     strict_ids: bool = False,
 ) -> dict[str, Any]:
-    """Đánh giá EM, F1, R@3, R@5 và xuất kèm thống kê chẩn đoán schema/dữ liệu."""
+    """Đánh giá EM, F1, R@3, R@5 và xuất kèm thống kê chẩn đoán + chỉ số CIRAG."""
     gold_rows, gold_malformed = _load_jsonl(Path(gold_path))
     pred_rows, pred_malformed = _load_jsonl(Path(pred_path))
 
@@ -137,6 +156,9 @@ def evaluate(
     f1s: list[float] = []
     r3s: list[float] = []
     r5s: list[float] = []
+    calls_list: list[float] = []
+    lat_list: list[float] = []
+    gran_counter: Counter[str] = Counter()
 
     empty_preds = 0
     unanswerable_preds = 0
@@ -173,7 +195,14 @@ def evaluate(
         if r5 is not None:
             r5s.append(r5)
 
-    avg = lambda xs: round(sum(xs) / len(xs), 4) if xs else 0.0
+        if pred_obj.get("n_llm_calls") is not None:
+            calls_list.append(float(pred_obj["n_llm_calls"]))
+        if pred_obj.get("latency_s") is not None:
+            lat_list.append(float(pred_obj["latency_s"]))
+        if pred_obj.get("granularity"):
+            gran_counter[_nfc(pred_obj["granularity"]).lower()] += 1
+
+    avg = lambda xs, ndigits=4: round(sum(xs) / len(xs), ndigits) if xs else 0.0
 
     diagnostics = {
         "pred_rows": len(pred_rows),
@@ -199,28 +228,118 @@ def evaluate(
         "R@3": avg(r3s),
         "R@5": avg(r5s),
         "n": len(gold_rows),
+        "avg_llm_calls": round(sum(calls_list) / len(calls_list), 2) if calls_list else None,
+        "avg_latency_s": round(sum(lat_list) / len(lat_list), 2) if lat_list else None,
+        "granularity_dist": dict(gran_counter),
         "diagnostics": diagnostics,
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="CIRAG evaluator (07_evaluate.py)")
-    parser.add_argument("--pred", type=Path, required=True, help="Path to <system>__<dataset>.jsonl")
-    parser.add_argument("--gold", type=Path, required=True, help="Path to <dataset>_eval.jsonl")
-    parser.add_argument("--out", type=Path, default=None, help="Optional output JSON path")
-    parser.add_argument("--strict-ids", action="store_true", help="Fail if IDs are missing or lines are malformed")
-    args = parser.parse_args()
-
-    result = evaluate(args.pred, args.gold, strict_ids=args.strict_ids)
-    diag = result["diagnostics"]
-
+def _warn_diagnostics(name: str, diag: dict[str, Any]) -> None:
     if diag["dup_preds"] or diag["missing_ids_count"] or diag["empty_preds"] or diag["pred_malformed"]:
         print(
-            f"[WARN] {args.pred.name}: missing_ids={diag['missing_ids_count']}, "
+            f"[WARN] {name}: missing_ids={diag['missing_ids_count']}, "
             f"dup_preds={diag['dup_preds']}, empty_preds={diag['empty_preds']}, "
             f"pred_malformed={diag['pred_malformed']}",
             file=sys.stderr,
         )
+
+
+def _fmt_pct(val: float | None) -> str:
+    return "-" if val is None else f"{val * 100:.2f}"
+
+
+def _fmt_num(val: float | None) -> str:
+    return "-" if val is None else f"{val:.2f}"
+
+
+def _run_batch(pred_dir: Path, out_dir: Path, *, strict_ids: bool = False) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+
+    for pred_file in sorted(pred_dir.glob("*__*.jsonl")):
+        stem = pred_file.stem
+        if "__" not in stem:
+            continue
+        system, dataset = stem.split("__", 1)
+        gold_path = GOLD_PATHS.get(dataset)
+        if not gold_path or not gold_path.exists():
+            print(f"[SKIP] Không tìm thấy gold cho dataset '{dataset}' ({pred_file.name})", file=sys.stderr)
+            continue
+
+        res = evaluate(pred_file, gold_path, strict_ids=strict_ids)
+        _warn_diagnostics(pred_file.name, res["diagnostics"])
+
+        rows.append({
+            "dataset": dataset,
+            "system": system,
+            "n": res["n"],
+            "EM": round(res["EM"] * 100, 2),
+            "F1": round(res["F1"] * 100, 2),
+            "R@3": round(res["R@3"] * 100, 2),
+            "R@5": round(res["R@5"] * 100, 2),
+            "avg_llm_calls": res["avg_llm_calls"],
+            "avg_latency_s": res["avg_latency_s"],
+            "granularity_dist": json.dumps(res["granularity_dist"], ensure_ascii=False) if res["granularity_dist"] else "",
+            "missing_ids": res["diagnostics"]["missing_ids_count"],
+            "dup_preds": res["diagnostics"]["dup_preds"],
+        })
+
+    if not rows:
+        raise SystemExit(f"Không tìm thấy file prediction hợp lệ nào trong {pred_dir}")
+
+    rows.sort(key=lambda r: (r["dataset"], SYSTEM_ORDER.get(r["system"], 99), r["system"]))
+
+    csv_path = out_dir / "eval_summary.csv"
+    fieldnames = [
+        "dataset", "system", "n", "EM", "F1", "R@3", "R@5",
+        "avg_llm_calls", "avg_latency_s", "granularity_dist", "missing_ids", "dup_preds",
+    ]
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    md_lines = [
+        "| Dataset | System | N | EM (%) | F1 (%) | R@3 (%) | R@5 (%) | Avg Calls | Latency (s) | Granularity |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
+    ]
+    for r in rows:
+        md_lines.append(
+            f"| {r['dataset']} | {r['system']} | {r['n']} | {r['EM']:.2f} | {r['F1']:.2f} | "
+            f"{r['R@3']:.2f} | {r['R@5']:.2f} | {_fmt_num(r['avg_llm_calls'])} | "
+            f"{_fmt_num(r['avg_latency_s'])} | {r['granularity_dist']} |"
+        )
+    md_text = "\n".join(md_lines) + "\n"
+    md_path = out_dir / "eval_summary.md"
+    md_path.write_text(md_text, encoding="utf-8")
+
+    print("\n=== KẾT QUẢ ĐÁNH GIÁ TỔNG HỢP ===\n")
+    print(md_text)
+    print(f"Đã lưu:\n- {csv_path}\n- {md_path}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="CIRAG evaluator (07_evaluate.py) — hỗ trợ cả chấm lẻ và chấm hàng loạt")
+    # Chế độ chấm lẻ (tương thích 100% với bản của A)
+    parser.add_argument("--pred", type=Path, default=None, help="Path to <system>__<dataset>.jsonl")
+    parser.add_argument("--gold", type=Path, default=None, help="Path to <dataset>_eval.jsonl")
+    parser.add_argument("--out", type=Path, default=None, help="Optional output JSON path (chế độ chấm lẻ)")
+    # Chế độ chấm hàng loạt (cho bảng tổng hợp báo cáo)
+    parser.add_argument("--pred_dir", type=Path, default=None, help="Thư mục chứa <system>__<dataset>.jsonl")
+    parser.add_argument("--out_dir", type=Path, default=Path("report/tables"), help="Thư mục xuất eval_summary.csv/.md")
+    parser.add_argument("--strict-ids", action="store_true", help="Fail if IDs are missing or lines are malformed")
+    args = parser.parse_args()
+
+    if args.pred_dir is not None:
+        _run_batch(args.pred_dir, args.out_dir, strict_ids=args.strict_ids)
+        return
+
+    if args.pred is None or args.gold is None:
+        parser.error("Cần truyền (--pred VÀ --gold) cho chế độ chấm lẻ, HOẶC --pred_dir cho chế độ chấm hàng loạt.")
+
+    result = evaluate(args.pred, args.gold, strict_ids=args.strict_ids)
+    _warn_diagnostics(args.pred.name, result["diagnostics"])
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
